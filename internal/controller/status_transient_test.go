@@ -1,5 +1,5 @@
 /*
-Copyright YEAR.
+Copyright 2026.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -37,9 +37,28 @@ func TestIsTransient(t *testing.T) {
 		{name: "service unavailable", err: apierrors.NewServiceUnavailable("offline"), want: true},
 		{name: "deadline", err: context.DeadlineExceeded, want: true},
 		{name: "wrapped", err: fmt.Errorf("retry: %w", apierrors.NewTooManyRequests("busy", 1)), want: true},
-		{name: "validation", err: apierrors.NewInvalid(schema.GroupKind{Group: "serving.hafen.dev", Kind: "ModelDeployment"}, "name", nil), want: false},
-		{name: "forbidden", err: apierrors.NewForbidden(schema.GroupResource{Group: "serving.hafen.dev", Resource: "modeldeployments"}, "name", fmt.Errorf("denied")), want: false},
-		{name: "not found", err: apierrors.NewNotFound(schema.GroupResource{Group: "serving.hafen.dev", Resource: "modeldeployments"}, "name"), want: false},
+		{
+			name: "validation",
+			err: apierrors.NewInvalid(
+				schema.GroupKind{Group: "serving.hafen.dev", Kind: "ModelDeployment"}, "name", nil,
+			),
+			want: false,
+		},
+		{
+			name: "forbidden",
+			err: apierrors.NewForbidden(
+				schema.GroupResource{Group: "serving.hafen.dev", Resource: "modeldeployments"},
+				"name", fmt.Errorf("denied"),
+			),
+			want: false,
+		},
+		{
+			name: "not found",
+			err: apierrors.NewNotFound(
+				schema.GroupResource{Group: "serving.hafen.dev", Resource: "modeldeployments"}, "name",
+			),
+			want: false,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
