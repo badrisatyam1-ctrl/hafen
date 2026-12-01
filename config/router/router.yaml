@@ -44,6 +44,8 @@ spec:
                   app.kubernetes.io/component: router
       containers:
       - name: router
+        command:
+        - /router
         args:
         - --listen-address=:8080
         - --metrics-bind-address=:9090
