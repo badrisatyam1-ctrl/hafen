@@ -4,6 +4,8 @@ IMG ?= controller:latest
 MOCK_IMG ?= hafen-mock:dev
 # ROUTER_IMG is the image for the shared OpenAI-compatible router.
 ROUTER_IMG ?= hafen-router:dev
+# LOADTEST_IMG is the image for the load tester the e2e tests run in cluster.
+LOADTEST_IMG ?= hafen-loadtest:dev
 # YEAR is the copyright year in generated file headers. It is fixed so
 # regenerating code in a later year does not change existing files.
 YEAR ?= 2026
@@ -117,6 +119,10 @@ docker-build-mock: ## Build docker image with the mock model server.
 docker-build-router: ## Build docker image with the router.
 	$(CONTAINER_TOOL) build -f cmd/router/Dockerfile -t ${ROUTER_IMG} .
 
+.PHONY: docker-build-loadtest
+docker-build-loadtest: ## Build docker image with the load tester.
+	$(CONTAINER_TOOL) build -f cmd/loadtest/Dockerfile -t ${LOADTEST_IMG} .
+
 .PHONY: docker-push
 docker-push: ## Push docker image with the manager.
 	$(CONTAINER_TOOL) push ${IMG}
@@ -161,11 +167,15 @@ uninstall: manifests kustomize ## Uninstall CRDs from the K8s cluster specified 
 	@out="$$( "$(KUSTOMIZE)" build config/crd 2>/dev/null || true )"; \
 	if [ -n "$$out" ]; then echo "$$out" | "$(KUBECTL)" delete --ignore-not-found=$(ignore-not-found) -f -; else echo "No CRDs to delete; skipping."; fi
 
+# DEPLOY_CONFIG is the kustomize directory make deploy applies, relative to
+# the repository root. make e2e sets it to the e2e overlay.
+DEPLOY_CONFIG ?= config/default
+
 .PHONY: deploy
 deploy: manifests kustomize ## Deploy controller to the K8s cluster in ~/.kube/config. IMG must be pullable by the cluster; for kind use make dev.
 	@# An overlay in bin/ sets the image, so deploying leaves config/ unchanged.
 	mkdir -p bin/deploy
-	printf 'resources:\n- ../../config/default\n' > bin/deploy/kustomization.yaml
+	printf 'resources:\n- ../../$(DEPLOY_CONFIG)\n' > bin/deploy/kustomization.yaml
 	cd bin/deploy && "$(KUSTOMIZE)" edit set image controller=$(IMG) router=$(ROUTER_IMG)
 	"$(KUSTOMIZE)" build bin/deploy | "$(KUBECTL)" apply -f -
 
@@ -200,8 +210,8 @@ KIND_IMG ?= hafen-operator:dev
 kind-load dev: IMG = $(KIND_IMG)
 
 .PHONY: kind-load
-kind-load: kind docker-build docker-build-mock docker-build-router ## Build the operator, mock and router images and load them into the kind cluster.
-	"$(KIND)" load docker-image --name "$(KIND_CLUSTER)" "$(IMG)" "$(MOCK_IMG)" "$(ROUTER_IMG)"
+kind-load: kind docker-build docker-build-mock docker-build-router docker-build-loadtest ## Build the operator, mock, router and load tester images and load them into the kind cluster.
+	"$(KIND)" load docker-image --name "$(KIND_CLUSTER)" "$(IMG)" "$(MOCK_IMG)" "$(ROUTER_IMG)" "$(LOADTEST_IMG)"
 
 .PHONY: dev
 dev: kind-up kind-load deploy ## Entry point for kind: create the cluster, build and load images, deploy the operator and router.
@@ -240,7 +250,7 @@ e2e: kind chainsaw kustomize ## Run the e2e tests on a fresh kind cluster, then 
 	trap 'exit 130' INT TERM; \
 	"$(KIND)" delete cluster --name "$(E2E_CLUSTER)" --kubeconfig "$(E2E_KUBECONFIG)"; \
 	KUBECONFIG="$(E2E_KUBECONFIG)" $(MAKE) --no-print-directory kind-up kind-load deploy e2e-run \
-		KIND_CLUSTER="$(E2E_CLUSTER)" IMG="$(KIND_IMG)"
+		KIND_CLUSTER="$(E2E_CLUSTER)" IMG="$(KIND_IMG)" DEPLOY_CONFIG=test/e2e/config
 
 # E2E_CURL_IMAGE sends requests from inside the cluster in the e2e tests.
 E2E_CURL_IMAGE ?= curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
@@ -248,12 +258,20 @@ E2E_CURL_IMAGE ?= curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca
 # run it with imagePullPolicy Never, so nodes never pull it from Docker Hub.
 E2E_CURL_LOCAL_IMAGE ?= hafen-e2e-curl:8.17.0
 
+# E2E_MOCK_QUEUE_IMG is the queueing variant of MOCK_IMG the scaling tests run.
+E2E_MOCK_QUEUE_IMG ?= hafen-mock-queue:dev
+
 .PHONY: e2e-load-images
-e2e-load-images: kind ## Load the images the e2e tests use into the kind cluster.
+e2e-load-images: kind ## Build and load the images the e2e tests use into the kind cluster.
 	@# kind load cannot import a pulled multi-platform image, so build a
 	@# single-platform copy of the pinned image under a local name.
 	echo "FROM $(E2E_CURL_IMAGE)" | $(CONTAINER_TOOL) build -t "$(E2E_CURL_LOCAL_IMAGE)" -
-	"$(KIND)" load docker-image --name "$(KIND_CLUSTER)" "$(E2E_CURL_LOCAL_IMAGE)"
+	@# A ModelDeployment cannot set the mock's environment, so the scaling
+	@# tests get a variant with the settings baked in: one request generates
+	@# at a time and takes a second for 20 tokens, so extra requests queue.
+	printf 'FROM %s\nENV MOCK_MAX_CONCURRENCY=1 MOCK_TOKENS_PER_SECOND=20\n' "$(MOCK_IMG)" | \
+		$(CONTAINER_TOOL) build -t "$(E2E_MOCK_QUEUE_IMG)" -
+	"$(KIND)" load docker-image --name "$(KIND_CLUSTER)" "$(E2E_CURL_LOCAL_IMAGE)" "$(E2E_MOCK_QUEUE_IMG)"
 
 .PHONY: e2e-run
 e2e-run: chainsaw e2e-load-images ## Run the e2e tests against the kind cluster KIND_CLUSTER in the current kubeconfig, with the operator deployed.
