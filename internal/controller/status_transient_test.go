@@ -31,7 +31,7 @@ func TestIsTransient(t *testing.T) {
 		err  error
 		want bool
 	}{
-		{name: "timeout", err: apierrors.NewTimeout("read", 1), want: true},
+		{name: "timeout", err: apierrors.NewServerTimeout("read", 1), want: true},
 		{name: "too many requests", err: apierrors.NewTooManyRequests("busy", 1), want: true},
 		{name: "internal", err: apierrors.NewInternalError(fmt.Errorf("backend")), want: true},
 		{name: "service unavailable", err: apierrors.NewServiceUnavailable("offline"), want: true},
