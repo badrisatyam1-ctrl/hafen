@@ -117,24 +117,9 @@ spec:
 
 Hafen exposes metrics in Prometheus format from the operator and the router. Prometheus and Grafana are optional, and the operator never depends on them. The chart can create a ServiceMonitor and PodMonitor (`serviceMonitor.enabled`), and a Grafana dashboard ships in the chart. See [docs/metrics.md](docs/metrics.md).
 
-## Compared with other tools
+## When to use Hafen
 
-This is a short summary. Each project moves fast, so check its documentation.
-
-| | Hafen | KServe | KubeAI | Plain HPA |
-| --- | --- | --- | --- | --- |
-| Scope | LLM serving | Many model types, not only LLMs | LLM serving | Any workload |
-| LLM-aware scaling (queue depth, KV cache) | Built in | Not built in | Not built in | Not built in. Custom metrics need a metrics adapter |
-| Scale to zero with held requests | Built in | Not built in | Built in | Not by default |
-| Canary with automatic rollback | Built in | Not built in. Canary traffic split is available | Not built in | Not built in |
-| Needs a service mesh or gateway | No | Depends on the install mode | No | No |
-| Model server | vLLM and custom runtimes | Many | vLLM and others | Any |
-
-Hafen is built for small teams running 1 to 8 GPUs who want something they can install in minutes and read in an afternoon. Other projects fit better when:
-
-- **[llm-d](https://github.com/llm-d/llm-d)**: you serve large models across many nodes, or want prefill and decode split onto separate pods.
-- **[KServe](https://github.com/kserve/kserve)**: you serve many kinds of models, not only LLMs, and need its wider feature set.
-- **[KubeAI](https://github.com/kubeai-project/kubeai)**: you want simple LLM serving with scale from zero and do not need canary rollouts.
+Hafen is built for small teams running a handful of GPUs who want LLM serving they can install in minutes and read in an afternoon. It has been tested at small scale. It serves one model per pod on one node. Serving very large models split across many nodes, or model types other than LLMs, is out of scope.
 
 ## Documentation
 
