@@ -89,7 +89,7 @@ spec:
 - vLLM, and custom runtimes through a small contract. Text Embeddings Inference is the tested example
 - A per-model weight cache on a PersistentVolumeClaim
 - Kubernetes events that explain each scaling and rollout decision
-- Runs on one GPU, or on CPU for testing
+- Runs on one GPU, or on CPU for testing. GPU serving is implemented but not yet tested on real hardware; see [ADR 0015](docs/adr/0015-no-hardware-gpu-benchmark-for-v0-1.md)
 
 ## Monitoring
 
@@ -124,6 +124,7 @@ Hafen is built for small teams running 1 to 8 GPUs who want something they can i
 | [Runtime contract](docs/runtime-contract.md) | Run your own model server |
 | [CRD reference](docs/crd-reference.md) | Every `ModelDeployment` field |
 | [Metrics](docs/metrics.md) | Prometheus metrics and the Grafana dashboard |
+| [Benchmark](docs/benchmark.md) | Hafen vs a CPU HPA under bursty load (simulated) |
 | [Helm chart](charts/hafen/README.md) | Chart values |
 | [TEI embeddings example](examples/tei-embeddings/README.md) | A non-vLLM runtime |
 | [Coding agent demo](docs/demo-coding-agent.md) | Point a coding agent at Hafen |
